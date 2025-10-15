@@ -42,4 +42,36 @@ export async function createStream(rtspUrl, streamId = undefined) {
   return res.data;
 }
 
+export async function getStreamStatus(streamId) {
+  const res = await client.get(`/streams/${encodeURIComponent(streamId)}/status`);
+  return res.data;
+}
+
+// Helper function to wait for stream to be ready
+export async function waitForStream(streamId, maxWaitTime = 30000, pollInterval = 2000) {
+  const startTime = Date.now();
+  
+  while (Date.now() - startTime < maxWaitTime) {
+    try {
+      const status = await getStreamStatus(streamId);
+      
+      if (status.status === 'ready') {
+        return status;
+      } else if (status.status === 'error') {
+        throw new Error(status.message || 'Stream conversion failed');
+      }
+      
+      // Wait before polling again
+      await new Promise(resolve => setTimeout(resolve, pollInterval));
+    } catch (error) {
+      if (error.response?.status === 404) {
+        throw new Error('Stream not found');
+      }
+      throw error;
+    }
+  }
+  
+  throw new Error('Stream conversion timeout. Please try again.');
+}
+
 export default client;

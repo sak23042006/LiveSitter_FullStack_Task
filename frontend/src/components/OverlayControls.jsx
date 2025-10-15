@@ -15,22 +15,41 @@ export default function OverlayControls() {
   const [editingId, setEditingId] = useState(null);
   const [editContent, setEditContent] = useState("");
   const [editType, setEditType] = useState("text");
+  
+  // Error and loading states
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
+      setIsLoading(true);
+      setError(null);
       try {
         const data = await API.getOverlays();
         if (mounted) setOverlays(data);
       } catch (err) {
         console.error("Failed to fetch overlays", err);
+        if (mounted) {
+          setError("Failed to load overlays. Please refresh the page.");
+        }
+      } finally {
+        if (mounted) setIsLoading(false);
       }
     })();
     return () => (mounted = false);
   }, []);
 
   const addOverlay = async () => {
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      setError("Please enter some content for the overlay.");
+      return;
+    }
+    
+    setIsCreating(true);
+    setError(null);
+    
     const newOverlay = {
       content: text.trim(),
       type: contentType,
@@ -39,12 +58,18 @@ export default function OverlayControls() {
       zIndex: 1,
       enabled: true,
     };
+    
     try {
       const created = await API.createOverlay(newOverlay);
       setOverlays((p) => [...p, created]);
       setText("");
+      setError(null);
     } catch (err) {
       console.error("Create overlay failed", err);
+      const errorMessage = err.response?.data?.error || "Failed to create overlay. Please try again.";
+      setError(errorMessage);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -55,9 +80,17 @@ export default function OverlayControls() {
   };
 
   const saveEdit = async () => {
-    if (!editContent.trim() || !editingId) return;
+    if (!editContent.trim()) {
+      setError("Please enter some content for the overlay.");
+      return;
+    }
+    
+    if (!editingId) return;
+    
     const overlay = overlays.find(o => o._id === editingId);
     if (!overlay) return;
+    
+    setError(null);
     
     // Create update payload with only changed fields
     const updatePayload = {
@@ -78,8 +111,11 @@ export default function OverlayControls() {
       setEditingId(null);
       setEditContent("");
       setEditType("text");
+      setError(null);
     } catch (err) {
       console.error("Update overlay failed", err);
+      const errorMessage = err.response?.data?.error || "Failed to update overlay. Please try again.";
+      setError(errorMessage);
     }
   };
 
@@ -98,23 +134,49 @@ export default function OverlayControls() {
       };
       const updatedDoc = await API.updateOverlay(updated._id, updatePayload);
       setOverlays((prev) => prev.map((o) => (o._id === updatedDoc._id ? updatedDoc : o)));
+      setError(null);
     } catch (err) {
       console.error("Update overlay failed", err);
+      const errorMessage = err.response?.data?.error || "Failed to move overlay. Please try again.";
+      setError(errorMessage);
     }
   };
 
   const deleteOverlay = async (id) => {
+    if (!confirm("Are you sure you want to delete this overlay?")) {
+      return;
+    }
+    
+    setError(null);
+    
     try {
       await API.deleteOverlay(id);
       setOverlays((p) => p.filter((o) => o._id !== id));
+      setError(null);
     } catch (err) {
       console.error("Delete overlay failed", err);
+      const errorMessage = err.response?.data?.error || "Failed to delete overlay. Please try again.";
+      setError(errorMessage);
     }
   };
 
   return (
     <div className="overlay-controls h-full p-4 bg-white rounded shadow flex flex-col">
       <h2 className="text-lg font-semibold mb-3">🧩 Manage Overlays</h2>
+      
+      {/* Error Display */}
+      {error && (
+        <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-700 text-sm">{error}</p>
+          <button 
+            onClick={() => setError(null)}
+            className="mt-1 text-red-600 text-xs hover:text-red-800"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      
       <div className="add-overlay mb-4">
         <div className="space-y-2">
           <select
@@ -134,15 +196,30 @@ export default function OverlayControls() {
           />
           <button
             onClick={addOverlay}
-            className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 text-sm font-medium"
+            disabled={isCreating}
+            className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-green-400 text-sm font-medium flex items-center justify-center"
           >
-            Add Overlay
+            {isCreating ? (
+              <div className="flex items-center">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Creating...
+              </div>
+            ) : (
+              "Add Overlay"
+            )}
           </button>
         </div>
       </div>
 
       <div className="overlay-list flex-1 border border-dashed border-gray-200 rounded bg-gray-50 overflow-y-auto scrollbar-hide">
-        {overlays.length === 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-600 mx-auto mb-2"></div>
+              <p className="text-gray-500 text-sm">Loading overlays...</p>
+            </div>
+          </div>
+        ) : overlays.length === 0 ? (
           <p className="text-gray-500 text-center py-8">No overlays yet. Add some text above to create overlays on the video.</p>
         ) : (
           <div className="p-2">

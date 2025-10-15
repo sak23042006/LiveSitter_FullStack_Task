@@ -133,13 +133,80 @@ def stream_info(stream_id):
     The HLS base (eg: nginx host) can be set via env HLS_BASE_URL.
     Default: http://localhost:8080/live
     Example response:
-      { "hlsUrl": "http://localhost:8080/live/cam1/stream.m3u8" }
+      { "hlsUrl": "http://localhost:8080/live/cam1/stream.m3u8", "isLive": true }
     """
+    # Validate stream_id
+    if not stream_id or len(stream_id.strip()) == 0:
+        return jsonify({"error": "Stream ID is required"}), 400
+    
+    # Sanitize stream_id more thoroughly
+    import re
+    safe_id = re.sub(r'[^a-zA-Z0-9_-]', '', stream_id.strip())
+    if not safe_id:
+        return jsonify({"error": "Invalid stream ID format"}), 400
+    
+    # Check if the stream directory exists
+    hls_output_dir = os.environ.get('HLS_OUTPUT_DIR', '/var/hls').rstrip('/')
+    stream_dir = os.path.join(hls_output_dir, safe_id)
+    
+    if not os.path.exists(stream_dir):
+        return jsonify({"error": f"Stream '{safe_id}' not found"}), 404
+    
+    # Check if the stream file exists
+    stream_file = os.path.join(stream_dir, "stream.m3u8")
+    if not os.path.exists(stream_file):
+        return jsonify({"error": f"Stream '{safe_id}' is not ready yet"}), 404
+    
     hls_base = os.environ.get('HLS_BASE_URL', 'http://localhost:8080/live').rstrip('/')
-    # sanitize stream_id (very basic)
-    safe_id = stream_id.replace('..', '').strip('/')
     hls_url = f"{hls_base}/{safe_id}/stream.m3u8"
-    return jsonify({"hlsUrl": hls_url}), 200
+    
+    return jsonify({
+        "hlsUrl": hls_url, 
+        "streamId": safe_id,
+        "isLive": True,
+        "status": "ready"
+    }), 200
+
+@api.route('/streams/<stream_id>/status', methods=['GET'])
+def stream_status(stream_id):
+    """
+    Check the status of a stream conversion.
+    Returns: { "status": "starting|ready|error", "message": "...", "hlsUrl": "..." }
+    """
+    import re
+    safe_id = re.sub(r'[^a-zA-Z0-9_-]', '', stream_id.strip())
+    if not safe_id:
+        return jsonify({"error": "Invalid stream ID format"}), 400
+    
+    hls_output_dir = os.environ.get('HLS_OUTPUT_DIR', '/var/hls').rstrip('/')
+    hls_base = os.environ.get('HLS_BASE_URL', 'http://localhost:8080/live').rstrip('/')
+    
+    stream_dir = os.path.join(hls_output_dir, safe_id)
+    stream_file = os.path.join(stream_dir, "stream.m3u8")
+    
+    if not os.path.exists(stream_dir):
+        return jsonify({"status": "error", "message": "Stream not found"}), 404
+    
+    if os.path.exists(stream_file):
+        # Check if file has content (ffmpeg has started writing)
+        try:
+            with open(stream_file, 'r') as f:
+                content = f.read().strip()
+            if content:
+                hls_url = f"{hls_base}/{safe_id}/stream.m3u8"
+                return jsonify({
+                    "status": "ready",
+                    "message": "Stream is ready for playback",
+                    "hlsUrl": hls_url,
+                    "streamId": safe_id
+                }), 200
+        except Exception:
+            pass
+    
+    return jsonify({
+        "status": "starting", 
+        "message": "Stream conversion in progress"
+    }), 200
 
 @api.route('/streams', methods=['POST'])
 def create_stream():
@@ -148,7 +215,7 @@ def create_stream():
     Body JSON:
       { "rtspUrl": "rtsp://...", "streamId": "optional-id" }
     Response: 201 Created
-      { "hlsUrl": "http://.../live/<streamId>/stream.m3u8", "streamId": "<streamId>" }
+      { "hlsUrl": "http://.../live/<streamId>/stream.m3u8", "streamId": "<streamId>", "status": "starting" }
     Notes:
       - This endpoint will attempt to spawn an `ffmpeg` process.
       - The HLS output directory is determined from HLS_OUTPUT_DIR env (default: /var/hls)
@@ -159,42 +226,82 @@ def create_stream():
     if not rtsp or not isinstance(rtsp, str):
         return jsonify({"error": "Field 'rtspUrl' (string) is required"}), 400
 
+    # Validate RTSP URL format
+    if not rtsp.startswith('rtsp://'):
+        return jsonify({"error": "Invalid RTSP URL format. Must start with 'rtsp://'"}), 400
+
     # pick stream id (optional override)
     stream_id = (data.get("streamId") or str(uuid.uuid4())[:8]).strip()
     if not stream_id:
         stream_id = str(uuid.uuid4())[:8]
+    
+    # Sanitize stream_id
+    import re
+    safe_stream_id = re.sub(r'[^a-zA-Z0-9_-]', '', stream_id)
+    if not safe_stream_id:
+        safe_stream_id = str(uuid.uuid4())[:8]
 
     hls_base = os.environ.get('HLS_BASE_URL', 'http://localhost:8080/live').rstrip('/')
     hls_output_dir = os.environ.get('HLS_OUTPUT_DIR', '/var/hls').rstrip('/')
 
-    out_dir = os.path.join(hls_output_dir, stream_id)
+    out_dir = os.path.join(hls_output_dir, safe_stream_id)
     try:
         os.makedirs(out_dir, exist_ok=True)
-    except Exception:
+    except Exception as e:
         current_app.logger.exception("Failed to create output dir")
-        return jsonify({"error": "failed to create output directory"}), 500
+        return jsonify({"error": f"Failed to create output directory: {str(e)}"}), 500
 
     out_path = os.path.join(out_dir, "stream.m3u8")
+    
+    # Create error log file for debugging
+    error_log = os.path.join(out_dir, "ffmpeg.log")
+
+    # Check if ffmpeg is available
+    try:
+        subprocess.run(["ffmpeg", "-version"], capture_output=True, check=True, timeout=5)
+    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+        current_app.logger.error("FFmpeg not found or not working")
+        return jsonify({"error": "FFmpeg is not available on the server"}), 500
 
     # spawn ffmpeg to convert RTSP -> HLS (background)
     try:
-        # note: ffmpeg must be available in PATH for this to work.
-        subprocess.Popen([
+        # Use more robust ffmpeg parameters and error logging
+        cmd = [
             "ffmpeg",
+            "-y",  # Overwrite output files
             "-rtsp_transport", "tcp",
             "-i", rtsp,
-            "-c:v", "copy",
+            "-c:v", "libx264",  # Force encoding for better compatibility
+            "-preset", "veryfast",
             "-c:a", "aac",
             "-ar", "44100",
             "-f", "hls",
             "-hls_time", "2",
             "-hls_list_size", "6",
             "-hls_flags", "delete_segments",
+            "-hls_allow_cache", "0",
             out_path
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
+        ]
+        
+        # Start process with error logging
+        with open(error_log, 'w') as log_file:
+            process = subprocess.Popen(
+                cmd, 
+                stdout=log_file, 
+                stderr=subprocess.STDOUT,
+                preexec_fn=None if os.name == 'nt' else os.setsid
+            )
+            
+        current_app.logger.info(f"Started FFmpeg process {process.pid} for stream {safe_stream_id}")
+            
+    except Exception as e:
         current_app.logger.exception("Failed to spawn ffmpeg")
-        return jsonify({"error": "failed to start ffmpeg"}), 500
+        return jsonify({"error": f"Failed to start stream conversion: {str(e)}"}), 500
 
-    hls_url = f"{hls_base}/{stream_id}/stream.m3u8"
-    return jsonify({"hlsUrl": hls_url, "streamId": stream_id}), 201
+    hls_url = f"{hls_base}/{safe_stream_id}/stream.m3u8"
+    return jsonify({
+        "hlsUrl": hls_url, 
+        "streamId": safe_stream_id,
+        "status": "starting",
+        "message": "Stream conversion started. Use /streams/{streamId}/status to check progress."
+    }), 201

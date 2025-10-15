@@ -8,16 +8,54 @@ export default function OverlayElement({ overlay, onUpdate, container }) {
   const nodeRef = useRef(null);
   const dragHandleRef = useRef(null);
   
+  // Get dynamic constraints based on container
+  const getConstraints = () => {
+    if (container) {
+      const containerElement = document.getElementById(container);
+      if (containerElement) {
+        const rect = containerElement.getBoundingClientRect();
+        return {
+          minConstraints: [30, 20],
+          maxConstraints: [Math.max(rect.width - overlay.position.x, 50), Math.max(rect.height - overlay.position.y, 30)]
+        };
+      }
+    }
+    return {
+      minConstraints: [30, 20],
+      maxConstraints: [500, 300]
+    };
+  };
+  
+  // Enhanced onUpdate with bounds checking
+  const handleUpdate = (updatedOverlay) => {
+    if (container) {
+      const containerElement = document.getElementById(container);
+      if (containerElement) {
+        const rect = containerElement.getBoundingClientRect();
+        
+        // Ensure overlay stays within bounds
+        const maxX = rect.width - updatedOverlay.size.width;
+        const maxY = rect.height - updatedOverlay.size.height;
+        
+        updatedOverlay.position.x = Math.max(0, Math.min(updatedOverlay.position.x, maxX));
+        updatedOverlay.position.y = Math.max(0, Math.min(updatedOverlay.position.y, maxY));
+      }
+    }
+    onUpdate(updatedOverlay);
+  };
+  
   // If container is specified, render overlay into that container (for video overlays)
   if (container) {
     const containerElement = document.getElementById(container);
     if (!containerElement) return null;
     
+    const constraints = getConstraints();
+    
     return createPortal(
       <Draggable
         nodeRef={nodeRef}
         defaultPosition={overlay.position}
-        onStop={(_, data) => onUpdate({ ...overlay, position: { x: data.x, y: data.y } })}
+        onStop={(_, data) => handleUpdate({ ...overlay, position: { x: data.x, y: data.y } })}
         handle=".drag-handle"
         bounds="parent"
       >
@@ -25,9 +63,9 @@ export default function OverlayElement({ overlay, onUpdate, container }) {
           <ResizableBox
             width={overlay.size.width}
             height={overlay.size.height}
-            onResizeStop={(_, { size }) => onUpdate({ ...overlay, size })}
-            minConstraints={[30, 20]}
-            maxConstraints={[500, 300]}
+            onResizeStop={(_, { size }) => handleUpdate({ ...overlay, size })}
+            minConstraints={constraints.minConstraints}
+            maxConstraints={constraints.maxConstraints}
             resizeHandles={['se']}
             handleStyles={{
               se: {
@@ -84,20 +122,22 @@ export default function OverlayElement({ overlay, onUpdate, container }) {
   }
 
   // Default rendering (for management UI)
+  const defaultConstraints = getConstraints();
+  
   return (
     <Draggable
       nodeRef={nodeRef}
       defaultPosition={overlay.position}
-      onStop={(_, data) => onUpdate({ ...overlay, position: { x: data.x, y: data.y } })}
+      onStop={(_, data) => handleUpdate({ ...overlay, position: { x: data.x, y: data.y } })}
       handle=".drag-handle"
     >
       <div ref={nodeRef} className="absolute group overlay-element">
         <ResizableBox
           width={overlay.size.width}
           height={overlay.size.height}
-          onResizeStop={(_, { size }) => onUpdate({ ...overlay, size })}
-          minConstraints={[30, 20]}
-          maxConstraints={[500, 300]}
+          onResizeStop={(_, { size }) => handleUpdate({ ...overlay, size })}
+          minConstraints={defaultConstraints.minConstraints}
+          maxConstraints={defaultConstraints.maxConstraints}
           resizeHandles={['se']}
           handleStyles={{
             se: {

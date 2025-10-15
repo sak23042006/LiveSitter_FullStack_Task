@@ -1,306 +1,115 @@
-# LiveStream Player with Overlays
+# LiveSitter - Livestream Player with Overlays
 
-A full-stack application for playing RTSP/HLS livestreams with customizable overlays. Built with React frontend, Flask backend, and MongoDB database.
+Professional livestream player with customizable text and logo overlays. Built with React, Flask, and MongoDB.
 
-## Features
+## ✨ Features
 
-- 🎥 **RTSP/HLS Stream Playback**: Play livestreams from RTSP URLs or HLS playlists
-- 🎛️ **Video Controls**: Play, pause, volume adjustment with timeline persistence
-- 🏷️ **Custom Overlays**: Add text or logo overlays on top of the video
-- 📐 **Interactive Positioning**: Drag and resize overlays in real-time
-- 💾 **Persistent Storage**: Save overlay configurations to MongoDB
-- 🔄 **CRUD Operations**: Full create, read, update, delete for overlays
-- 💽 **Session Persistence**: Remember video URL and timeline position
+🎥 **Stream Support** - RTSP/HLS livestreams with automatic conversion  
+🏷️ **Custom Overlays** - Interactive text and logo positioning  
+🎛️ **Video Controls** - Play, pause, volume with timeline persistence  
+� **CRUD API** - Full overlay management with persistent storage  
 
-## Tech Stack
+**Tech Stack**: React 19 + Flask + MongoDB + HLS.js + Docker
 
-- **Frontend**: React 19, Vite, TailwindCSS, HLS.js
-- **Backend**: Flask (Python), MongoDB
-- **Streaming**: FFmpeg, Nginx (HLS serving)
-- **Deployment**: Docker Compose
+## 🚀 Quick Start
 
-## Quick Start
-
-### Using Docker Compose (Recommended)
-
-1. **Clone and start the application**:
-   ```bash
-   git clone <repository-url>
-   cd LiveSitter_FullStack_Task
-   docker-compose up --build
-   ```
-
-2. **Access the application**:
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
-   - HLS Stream: http://localhost:8080/live/cam1/stream.m3u8
-
-3. **Test streaming**:
-   - Paste `cam1` or `http://localhost:8080/live/cam1/stream.m3u8` in the input
-   - Click "Play" to start the demo stream
-
-### Manual Setup
-
-#### Prerequisites
-- Node.js 18+
-- Python 3.11+
-- MongoDB
-- FFmpeg (for RTSP conversion)
-
-#### Backend Setup
+**Option 1: Docker (Recommended)**
 ```bash
+git clone <repository-url>
+cd LiveSitter_FullStack_Task
+docker-compose up --build
+```
+
+**Option 2: Local Development**
+```bash
+# Prerequisites: Node.js 18+, Python 3.11+, MongoDB
+
+# Backend
 cd backend
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cd app
-python main.py
-```
+cd app && python main.py
 
-#### Frontend Setup
-```bash
+# Frontend (new terminal)
 cd frontend
-npm install
-npm run dev
+npm install && npm run dev
 ```
 
-## Usage Guide
+**Access Points:**
+- 🖥️ **App**: http://localhost:3000
+- 🔧 **API**: http://localhost:5000/api/health
+- 📺 **Stream**: http://localhost:8080/live/cam1/stream.m3u8
 
-### Playing Streams
+## 📖 Quick Usage
 
-1. **Enter Stream URL**: In the input field, enter one of:
-   - RTSP URL: `rtsp://example.com/stream`
-   - HLS URL: `http://example.com/playlist.m3u8`
-   - Stream ID: `cam1` (for demo stream)
+**Stream Input**: Enter RTSP URL, HLS URL, or stream ID (`cam1` for demo)  
+**Add Overlays**: Choose text/logo type, enter content, click "Add Overlay"  
+**Position**: Drag overlays to reposition, resize with bottom-right handle  
+**Manage**: Edit content or delete overlays using the control panel
 
-2. **Video Controls**: Use the built-in video controls for play/pause and volume
-3. **Timeline Persistence**: The video will resume from where you left off after page refresh
+**Test Streams**:
+- Demo: `cam1`
+- Public HLS: `https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8`
+- RTSP: `rtsp://wowzaec2demo.streamlock.net/vod/mp4:BigBuckBunny_115k.mov`
 
-### Managing Overlays
+## 🔧 API Overview
 
-1. **Add Text Overlay**:
-   - Select "📝 Text Overlay" from dropdown
-   - Enter your text
-   - Click "Add Overlay"
+**Base URL**: `http://localhost:5000/api`
 
-2. **Add Logo Overlay**:
-   - Select "🖼️ Logo URL" from dropdown
-   - Enter image URL
-   - Click "Add Overlay"
+**Overlay CRUD**:
+- `GET /overlays` - List all overlays
+- `POST /overlays` - Create overlay
+- `PUT /overlays/{id}` - Update overlay  
+- `DELETE /overlays/{id}` - Delete overlay
 
-3. **Position & Resize**:
-   - Hover over overlay to see drag handle
-   - Drag to reposition
-   - Use resize handle (bottom-right corner) to resize
+**Stream Management**:
+- `GET /streams/{id}` - Get HLS URL for stream ID
+- `POST /streams` - Convert RTSP to HLS
 
-4. **Edit Overlays**:
-   - Click "Edit" button on any overlay
-   - Modify content or type
-   - Click "Save" to update
+**Quick Test**:
+```bash
+# Health check
+curl http://localhost:5000/api/health
 
-5. **Delete Overlays**:
-   - Click "Del" button to remove overlay
-
-## API Documentation
-
-### Base URL
-- Local: `http://localhost:5000/api`
-- Docker: `http://localhost:5000/api`
-
-### Overlay Endpoints
-
-#### Create Overlay
-```http
-POST /api/overlays
-Content-Type: application/json
-
-{
-  "content": "Hello World",
-  "type": "text",
-  "position": {"x": 50, "y": 50},
-  "size": {"width": 150, "height": 50},
-  "zIndex": 1,
-  "enabled": true
-}
+# Create overlay
+curl -X POST http://localhost:5000/api/overlays \
+  -H "Content-Type: application/json" \
+  -d '{"content":"Test","position":{"x":10,"y":10}}'
 ```
 
-**Response**: `201 Created`
-```json
-{
-  "_id": "507f1f77bcf86cd799439011",
-  "content": "Hello World",
-  "type": "text",
-  "position": {"x": 50, "y": 50},
-  "size": {"width": 150, "height": 50},
-  "zIndex": 1,
-  "enabled": true,
-  "createdAt": "2024-01-01T12:00:00Z",
-  "updatedAt": "2024-01-01T12:00:00Z"
-}
+📋 **Full API Documentation**: See [API_DOCUMENTATION.md](./API_DOCUMENTATION.md)
+
+## 🏗️ Project Structure
+
+```
+LiveSitter_FullStack_Task/
+├── frontend/              # React app (port 3000)
+├── backend/              # Flask API (port 5000) 
+├── nginx/               # HLS server (port 8080)
+├── ffmpeg/              # Stream conversion
+├── docker-compose.yml   # Full stack setup
+├── API_DOCUMENTATION.md # Complete API reference
+└── USER_DOCUMENTATION.md # User guide & troubleshooting
 ```
 
-#### List All Overlays
-```http
-GET /api/overlays
-```
+## 📚 Documentation
 
-**Response**: `200 OK`
-```json
-[
-  {
-    "_id": "507f1f77bcf86cd799439011",
-    "content": "Hello World",
-    "type": "text",
-    "position": {"x": 50, "y": 50},
-    "size": {"width": 150, "height": 50}
-  }
-]
-```
+- **[API Documentation](./API_DOCUMENTATION.md)** - Complete REST API reference
+- **[User Guide](./USER_DOCUMENTATION.md)** - Usage instructions & troubleshooting
+- **[Frontend README](./frontend/README.md)** - React development details
+- **[Backend README](./backend/README.md)** - Flask API details
 
-#### Get Single Overlay
-```http
-GET /api/overlays/{id}
-```
+## 🛠️ Development
 
-**Response**: `200 OK` (same as create response)
+**Environment Setup**: Copy `.env.example` and configure variables  
+**Docker Logs**: `docker-compose logs [service]` to debug issues  
+**Local Development**: See individual frontend/backend READMEs
 
-#### Update Overlay
-```http
-PUT /api/overlays/{id}
-Content-Type: application/json
+## 🤝 Contributing
 
-{
-  "content": "Updated Text",
-  "position": {"x": 100, "y": 100}
-}
-```
+1. Fork repository
+2. Create feature branch: `git checkout -b feature/name`  
+3. Commit & push changes
+4. Submit Pull Request
 
-**Response**: `200 OK` (updated overlay object)
-
-#### Delete Overlay
-```http
-DELETE /api/overlays/{id}
-```
-
-**Response**: `200 OK`
-```json
-{"deleted": true}
-```
-
-### Stream Endpoints
-
-#### Get Stream Info
-```http
-GET /api/streams/{streamId}
-```
-
-**Response**: `200 OK`
-```json
-{
-  "hlsUrl": "http://localhost:8080/live/cam1/stream.m3u8"
-}
-```
-
-#### Create Stream (RTSP → HLS)
-```http
-POST /api/streams
-Content-Type: application/json
-
-{
-  "rtspUrl": "rtsp://example.com/stream",
-  "streamId": "custom-id" // optional
-}
-```
-
-**Response**: `201 Created`
-```json
-{
-  "hlsUrl": "http://localhost:8080/live/custom-id/stream.m3u8",
-  "streamId": "custom-id"
-}
-```
-
-### Error Responses
-
-All endpoints return appropriate HTTP status codes:
-- `400 Bad Request`: Invalid input data
-- `404 Not Found`: Resource not found
-- `500 Internal Server Error`: Server error
-
-Example error response:
-```json
-{
-  "error": "Field 'content' (non-empty string) is required"
-}
-```
-
-## Testing Stream URLs
-
-### Demo Streams
-- **Built-in Demo**: Use stream ID `cam1`
-- **Public HLS**: `https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8`
-- **Public RTSP**: `rtsp://wowzaec2demo.streamlock.net/vod/mp4:BigBuckBunny_115k.mov`
-
-### RTSP Test Services
-- **RTSP.me**: Create temporary RTSP streams from video files
-- **Wowza Test Streams**: Various public RTSP endpoints
-
-## Troubleshooting
-
-### Stream Won't Play
-- Check if URL is accessible
-- Verify HLS playlist is generating: `curl http://localhost:8080/live/cam1/stream.m3u8`
-- Check browser console for HLS.js errors
-
-### Overlays Not Saving
-- Ensure MongoDB is running
-- Check backend logs: `docker-compose logs backend`
-- Verify API connectivity: `curl http://localhost:5000/api/health`
-
-### FFmpeg Issues
-- Check ffmpeg logs: `docker-compose logs ffmpeg`
-- Ensure RTSP source is reachable
-- Verify volume mounts for HLS output
-
-## Development
-
-### Project Structure
-```
-├── frontend/          # React application
-│   ├── src/
-│   │   ├── components/
-│   │   └── services/
-├── backend/           # Flask API
-│   └── app/
-├── nginx/            # HLS serving configuration
-├── ffmpeg/           # Stream conversion scripts
-└── docker-compose.yml
-```
-
-### Environment Variables
-
-#### Backend (.env)
-```env
-MONGO_URI=mongodb://localhost:27017/rtsp_app
-HLS_BASE_URL=http://localhost:8080/live
-HLS_OUTPUT_DIR=/var/hls
-PORT=5000
-```
-
-#### Frontend (.env)
-```env
-VITE_API_BASE=http://localhost:5000/api
-VITE_HLS_BASE=http://localhost:8080/live
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/new-feature`
-3. Commit changes: `git commit -am 'Add new feature'`
-4. Push to branch: `git push origin feature/new-feature`
-5. Submit a Pull Request
-
-## License
-
-This project is licensed under the MIT License.
+**License**: MIT

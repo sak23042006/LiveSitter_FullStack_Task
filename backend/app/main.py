@@ -7,7 +7,11 @@ from flask_cors import CORS
 import os
 
 app = Flask(__name__)
-CORS(app)
+
+# Configure CORS properly for production
+cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:5173').split(',')
+CORS(app, origins=cors_origins, supports_credentials=True)
+
 app.register_blueprint(api, url_prefix='/api')
 
 if __name__ == '__main__':

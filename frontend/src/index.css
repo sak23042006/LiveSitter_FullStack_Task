@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-body{
-    overflow:hidden
-}
-
 /* Hide scrollbar for overlay list */
 .scrollbar-hide {
   /* Firefox */
@@ -66,4 +62,35 @@ body{
 .overlay-content {
   pointer-events: none;
   user-select: none;
+}
+
+/* Volume slider styling */
+.slider {
+  background: linear-gradient(to right, #4f46e5 0%, #4f46e5 50%, #6b7280 50%, #6b7280 100%);
+  outline: none;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.slider:hover {
+  opacity: 1;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #4f46e5;
+  cursor: pointer;
+}
+
+.slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #4f46e5;
+  cursor: pointer;
 }
