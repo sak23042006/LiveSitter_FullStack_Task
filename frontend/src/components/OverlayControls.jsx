@@ -161,8 +161,8 @@ export default function OverlayControls() {
   };
 
   return (
-    <div className="overlay-controls h-full p-4 bg-white rounded shadow flex flex-col">
-      <h2 className="text-lg font-semibold mb-3">🧩 Manage Overlays</h2>
+    <div className="overlay-controls h-full p-4 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col">
+      <h2 className="text-lg font-semibold mb-3 text-gray-900">Manage <span className="text-indigo-600">Overlays</span></h2>
       
       {/* Error Display */}
       {error && (
@@ -182,7 +182,7 @@ export default function OverlayControls() {
           <select
             value={contentType}
             onChange={(e) => setContentType(e.target.value)}
-            className="w-full p-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
           >
             <option value="text">📝 Text Overlay</option>
             <option value="logo">🖼️ Logo URL</option>
@@ -192,12 +192,12 @@ export default function OverlayControls() {
             placeholder={contentType === "text" ? "Enter overlay text..." : "Enter logo URL..."}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="w-full p-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
           />
           <button
             onClick={addOverlay}
             disabled={isCreating}
-            className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-green-400 text-sm font-medium flex items-center justify-center"
+            className="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-lg text-sm font-medium flex items-center justify-center transition-colors"
           >
             {isCreating ? (
               <div className="flex items-center">
@@ -215,7 +215,7 @@ export default function OverlayControls() {
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-600 mx-auto mb-2"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto mb-2"></div>
               <p className="text-gray-500 text-sm">Loading overlays...</p>
             </div>
           </div>
@@ -231,7 +231,7 @@ export default function OverlayControls() {
                       <select
                         value={editType}
                         onChange={(e) => setEditType(e.target.value)}
-                        className="w-full p-1 text-xs border border-gray-300 rounded"
+                        className="w-full p-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400"
                       >
                         <option value="text">📝 Text</option>
                         <option value="logo">🖼️ Logo</option>
@@ -241,18 +241,18 @@ export default function OverlayControls() {
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
                         placeholder={editType === "text" ? "Edit text..." : "Edit logo URL..."}
-                        className="w-full p-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-400"
+                        className="w-full p-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400"
                       />
                       <div className="flex gap-1">
                         <button
                           onClick={saveEdit}
-                          className="flex-1 px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600"
+                          className="flex-1 px-2 py-1 bg-indigo-600 text-white rounded text-xs hover:bg-indigo-700 transition-colors"
                         >
                           Save
                         </button>
                         <button
                           onClick={cancelEdit}
-                          className="flex-1 px-2 py-1 bg-gray-400 text-white rounded text-xs hover:bg-gray-500"
+                          className="flex-1 px-2 py-1 bg-gray-400 text-white rounded text-xs hover:bg-gray-500 transition-colors"
                         >
                           Cancel
                         </button>
@@ -268,13 +268,13 @@ export default function OverlayControls() {
                       <div className="flex gap-1">
                         <button
                           onClick={() => startEdit(o)}
-                          className="px-2 py-0.5 bg-blue-500 text-white rounded text-xs hover:bg-blue-600"
+                          className="px-2 py-0.5 bg-indigo-600 text-white rounded text-xs hover:bg-indigo-700 transition-colors"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => deleteOverlay(o._id)}
-                          className="px-2 py-0.5 bg-red-500 text-white rounded text-xs hover:bg-red-600"
+                          className="px-2 py-0.5 bg-red-500 text-white rounded text-xs hover:bg-red-600 transition-colors"
                         >
                           Del
                         </button>

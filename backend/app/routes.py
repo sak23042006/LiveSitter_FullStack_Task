@@ -187,12 +187,38 @@ def stream_status(stream_id):
     if not os.path.exists(stream_dir):
         return jsonify({"status": "error", "message": "Stream not found"}), 404
     
+    # Check for FFmpeg error log first
+    error_log = os.path.join(stream_dir, "ffmpeg.log")
+    if os.path.exists(error_log):
+        try:
+            with open(error_log, 'r') as f:
+                log_content = f.read()
+            
+            # Check for common error patterns
+            if "Failed to resolve hostname" in log_content:
+                return jsonify({
+                    "status": "error",
+                    "message": "DNS resolution failed - cannot reach the RTSP server hostname"
+                }), 400
+            elif "Connection timed out" in log_content or "Connection refused" in log_content:
+                return jsonify({
+                    "status": "error", 
+                    "message": "Cannot connect to RTSP server - check URL and server availability"
+                }), 400
+            elif "Error opening input" in log_content:
+                return jsonify({
+                    "status": "error",
+                    "message": "Invalid RTSP stream - check URL format and credentials"
+                }), 400
+        except Exception:
+            pass
+    
     if os.path.exists(stream_file):
         # Check if file has content (ffmpeg has started writing)
         try:
             with open(stream_file, 'r') as f:
                 content = f.read().strip()
-            if content:
+            if content and "#EXTM3U" in content:
                 hls_url = f"{hls_base}/{safe_id}/stream.m3u8"
                 return jsonify({
                     "status": "ready",
@@ -247,8 +273,10 @@ def create_stream():
     out_dir = os.path.join(hls_output_dir, safe_stream_id)
     try:
         os.makedirs(out_dir, exist_ok=True)
+        # Set proper permissions for the directory
+        os.chmod(out_dir, 0o755)
     except Exception as e:
-        current_app.logger.exception("Failed to create output dir")
+        current_app.logger.exception(f"Failed to create output dir: {e}")
         return jsonify({"error": f"Failed to create output directory: {str(e)}"}), 500
 
     out_path = os.path.join(out_dir, "stream.m3u8")
@@ -256,32 +284,83 @@ def create_stream():
     # Create error log file for debugging
     error_log = os.path.join(out_dir, "ffmpeg.log")
 
-    # Check if ffmpeg is available
+    # Check if ffmpeg is available with more detailed checking
     try:
-        subprocess.run(["ffmpeg", "-version"], capture_output=True, check=True, timeout=5)
-    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
-        current_app.logger.error("FFmpeg not found or not working")
-        return jsonify({"error": "FFmpeg is not available on the server"}), 500
+        result = subprocess.run(
+            ["ffmpeg", "-version"], 
+            capture_output=True, 
+            check=True, 
+            timeout=10,
+            text=True
+        )
+        current_app.logger.info(f"FFmpeg available: {result.stdout.split()[0:3]}")
+    except subprocess.CalledProcessError as e:
+        current_app.logger.error(f"FFmpeg failed: {e.stderr}")
+        return jsonify({"error": f"FFmpeg is not working properly: {e.stderr}"}), 500
+    except FileNotFoundError:
+        current_app.logger.error("FFmpeg not found in PATH")
+        return jsonify({"error": "FFmpeg is not installed on the server"}), 500
+    except subprocess.TimeoutExpired:
+        current_app.logger.error("FFmpeg version check timed out")
+        return jsonify({"error": "FFmpeg is not responding"}), 500
+
+    # Test network connectivity to the RTSP source
+    import urllib.parse
+    parsed_url = urllib.parse.urlparse(rtsp)
+    hostname = parsed_url.hostname
+    port = parsed_url.port or 554  # Default RTSP port
+    
+    if hostname:
+        try:
+            import socket
+            current_app.logger.info(f"Testing connectivity to {hostname}:{port}")
+            sock = socket.create_connection((hostname, port), timeout=10)
+            sock.close()
+            current_app.logger.info(f"Network connectivity to {hostname}:{port} successful")
+        except socket.gaierror as e:
+            current_app.logger.error(f"DNS resolution failed for {hostname}: {e}")
+            return jsonify({"error": f"Cannot resolve hostname '{hostname}'. Please check the RTSP URL or try again later."}), 400
+        except socket.timeout:
+            current_app.logger.error(f"Connection timeout to {hostname}:{port}")
+            return jsonify({"error": f"Connection timeout to '{hostname}:{port}'. The RTSP server may be down or unreachable."}), 400
+        except Exception as e:
+            current_app.logger.error(f"Network connectivity test failed: {e}")
+            return jsonify({"error": f"Cannot connect to '{hostname}:{port}': {str(e)}"}), 400
+
+    # Clean up any existing files
+    try:
+        for file in os.listdir(out_dir):
+            if file.endswith(('.m3u8', '.ts')):
+                os.remove(os.path.join(out_dir, file))
+    except Exception as e:
+        current_app.logger.warning(f"Failed to clean existing files: {e}")
 
     # spawn ffmpeg to convert RTSP -> HLS (background)
     try:
-        # Use more robust ffmpeg parameters and error logging
+        # Use more robust ffmpeg parameters with timeout and error recovery
         cmd = [
             "ffmpeg",
             "-y",  # Overwrite output files
             "-rtsp_transport", "tcp",
+            "-rtsp_flags", "prefer_tcp",
+            "-timeout", "30000000",  # 30 second timeout for connection (microseconds)
+            "-re",  # Read input at its native frame rate
             "-i", rtsp,
-            "-c:v", "libx264",  # Force encoding for better compatibility
-            "-preset", "veryfast",
+            "-c:v", "copy",  # Try copy first for better performance
             "-c:a", "aac",
             "-ar", "44100",
+            "-ac", "2",
             "-f", "hls",
-            "-hls_time", "2",
-            "-hls_list_size", "6",
-            "-hls_flags", "delete_segments",
+            "-hls_time", "4",  # Slightly longer segments for stability
+            "-hls_list_size", "10",  # More segments in playlist for buffering
+            "-hls_flags", "delete_segments+round_durations+split_by_time",
             "-hls_allow_cache", "0",
+            "-hls_segment_filename", os.path.join(out_dir, "segment%03d.ts"),
+            "-hls_playlist_type", "event",  # Better for live streams
             out_path
         ]
+        
+        current_app.logger.info(f"Starting FFmpeg with command: {' '.join(cmd[:10])}...")  # Log partial command for security
         
         # Start process with error logging
         with open(error_log, 'w') as log_file:
@@ -289,13 +368,14 @@ def create_stream():
                 cmd, 
                 stdout=log_file, 
                 stderr=subprocess.STDOUT,
-                preexec_fn=None if os.name == 'nt' else os.setsid
+                preexec_fn=None if os.name == 'nt' else os.setsid,
+                cwd=out_dir
             )
             
         current_app.logger.info(f"Started FFmpeg process {process.pid} for stream {safe_stream_id}")
             
     except Exception as e:
-        current_app.logger.exception("Failed to spawn ffmpeg")
+        current_app.logger.exception(f"Failed to spawn ffmpeg: {e}")
         return jsonify({"error": f"Failed to start stream conversion: {str(e)}"}), 500
 
     hls_url = f"{hls_base}/{safe_stream_id}/stream.m3u8"

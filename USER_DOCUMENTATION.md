@@ -204,18 +204,6 @@ https://your-domain.com/logo.png
 - **Time Display**: Shows current time and total duration
 - **Auto-Resume**: Returns to last watched position on reload
 
-### Live Stream Features
-
-#### Live Indicator
-- **Red Dot**: Animated red dot shows when stream is live
-- **"LIVE" Badge**: Clear indication of live content
-- **No Timeline**: Live streams don't show seek controls
-
-#### Stream Status
-- **Loading**: Spinner shows during stream startup
-- **Error States**: Clear error messages for failed streams
-- **Retry Options**: Easy retry buttons for failed streams
-
 ### Advanced Controls
 
 #### Restart (Non-Live)
@@ -376,28 +364,6 @@ The application is designed for extension:
 - **README.md**: Setup and deployment guide
 - **API_DOCUMENTATION.md**: Complete API reference
 - **This Guide**: User instructions and troubleshooting
-
-#### Community Support
-- GitHub Issues: Bug reports and feature requests
-- Discussion Forums: Community help and tips
-- Wiki: Community-contributed guides
-
-#### Professional Support
-For commercial deployments, professional support options are available including:
-- Custom development
-- Deployment assistance  
-- Training and onboarding
-- 24/7 technical support
-
-### Contributing
-
-We welcome contributions from the community:
-- **Bug Reports**: Help us identify and fix issues
-- **Feature Requests**: Suggest new functionality
-- **Documentation**: Improve guides and tutorials
-- **Code Contributions**: Submit pull requests
-
-Visit our GitHub repository to get started with contributing.
 
 ---
 

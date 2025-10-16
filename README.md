@@ -105,11 +105,4 @@ LiveSitter_FullStack_Task/
 **Docker Logs**: `docker-compose logs [service]` to debug issues  
 **Local Development**: See individual frontend/backend READMEs
 
-## 🤝 Contributing
-
-1. Fork repository
-2. Create feature branch: `git checkout -b feature/name`  
-3. Commit & push changes
-4. Submit Pull Request
-
 **License**: MIT

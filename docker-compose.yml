@@ -13,10 +13,20 @@ services:
     environment:
       - MONGO_URI=mongodb://mongo:27017/rtsp_app
       - HLS_OUTPUT_DIR=/var/hls
+      - HLS_BASE_URL=http://localhost:8080/live
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+      - PORT=5000
     volumes:
       - hls_data:/var/hls
     depends_on:
       - mongo
+    # Add user permissions to access HLS directory
+    user: "root"
+    # Add DNS servers for external network access
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+      - 1.1.1.1
 
   frontend:
     build: ./frontend
